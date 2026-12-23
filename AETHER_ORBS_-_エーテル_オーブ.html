@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AETHER ORBS - エーテル・オーブ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    }
+    body {
+      background-color: #070a12;
+      background-image:
+        radial-gradient(circle at 12% 14%, rgba(56, 189, 248, 0.1) 0%, transparent 40%),
+        radial-gradient(circle at 88% 84%, rgba(168, 85, 247, 0.11) 0%, transparent 44%),
+        linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 34px 34px, 34px 34px;
+      color: #eef2ff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .panel {
+      background: rgba(13, 20, 38, 0.86);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(51, 65, 85, 0.85);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+      box-shadow: 0 4px 16px rgba(99, 102, 241, 0.42);
+      transition: transform 0.14s ease, box-shadow 0.2s ease;
+    }
+    .btn-primary:hover:not(:disabled) {
+      box-shadow: 0 6px 24px rgba(99, 102, 241, 0.68);
+      transform: translateY(-1px);
+    }
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+    .btn-accent {
+      background: linear-gradient(135deg, #0ea5e9 0%, #38bdf8 100%);
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35);
+      transition: transform 0.14s ease, box-shadow 0.2s ease;
+    }
+    .btn-accent:hover:not(:disabled) {
+      box-shadow: 0 6px 22px rgba(14, 165, 233, 0.55);
+      transform: translateY(-1px);
+    }
+    canvas#arena {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, #141c32 0%, #060912 100%);
+    }
+    @keyframes telopIn {
+      0% { opacity: 0; transform: scale(1.22) translateY(8px); letter-spacing: 0.22em; }
+      18% { opacity: 1; transform: scale(1) translateY(0); letter-spacing: 0.08em; }
+      82% { opacity: 1; transform: scale(1) translateY(0); letter-spacing: 0.08em; }
+      100% { opacity: 0; transform: scale(0.94) translateY(-10px); letter-spacing: 0.14em; }
+    }
+    .telop-animate {
+      animation: telopIn var(--telop-dur, 2.2s) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #070a12; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-[90vw] max-w-md items-center"></div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 panel border-b border-slate-700/80 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-sky-400 via-indigo-500 to-purple-500 p-0.5 shadow-lg shadow-sky-500/25">
+          <div class="w-full h-full rounded-full bg-slate-950 flex items-center justify-center text-sm font-black text-sky-200">✦</div>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-black tracking-widest bg-gradient-to-r from-sky-300 via-white to-purple-300 bg-clip-text text-transparent leading-none">
+            AETHER ORBS
+          </h1>
+          <p class="text-[11px] text-slate-400 mt-0.5">エーテル・オーブ / テキスト生成マルチプレイヤーオートバトル</p>
+        </div>
+      </div>
+      <span id="connStatus" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800/90 border border-slate-700 text-slate-200">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span>オフライン / AI対戦モード</span>
+      </span>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 py-5 pb-12">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Left Column: Generator / Roster / Lobby -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- Character Generator -->
+        <section class="panel rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm sm:text-base font-bold text-slate-100">キャラクター生成</h2>
+            <span class="text-xs text-slate-400">最大3体</span>
+          </div>
+          <textarea
+            id="charPrompt"
+            rows="3"
+            maxlength="120"
+            placeholder="例：紅蓮の炎を纏う疾風の剣士。手数で圧倒し、炎の波で焼き払う"
+            class="w-full rounded-xl bg-slate-950/90 border border-slate-700/90 focus:border-sky-400 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none resize-none transition"
+          ></textarea>
+          <div class="flex gap-2 mt-3">
+            <button id="genBtn" class="btn-primary flex-1 py-2.5 px-4 rounded-xl text-sm font-bold text-white">
+              テキストから生成
+            </button>
+            <button id="presetBtn" class="py-2.5 px-4 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+              おまかせ
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-2.5 leading-relaxed">
+            ※ステータス・武器・スキルは一定のゲームバランス(DPS基準)で自動調整されます。
+          </p>
+        </section>
+
+        <!-- Roster & Order -->
+        <section class="panel rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm sm:text-base font-bold text-slate-100">出場メンバー &amp; 順番</h2>
+            <span id="rosterCount" class="text-xs font-bold text-sky-300 bg-sky-500/10 border border-sky-500/30 px-2.5 py-0.5 rounded-full">0 / 3</span>
+          </div>
+          <div id="rosterList" class="flex flex-col gap-2.5"></div>
+          <div id="emptyRoster" class="text-center py-6 text-xs text-slate-400 border border-dashed border-slate-700/80 rounded-xl">
+            まだキャラがいません。上から生成してください。
+          </div>
+        </section>
+
+        <!-- Lobby Settings -->
+        <section class="panel rounded-2xl p-4 sm:p-5">
+          <h2 class="text-sm sm:text-base font-bold text-slate-100 mb-3">ロビー設定 (6桁番号 / 最大4人)</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
+            <div>
+              <label for="playerName" class="block text-[11px] text-slate-400 mb-1">プレイヤー名</label>
+              <input id="playerName" type="text" value="プレイヤー1" maxlength="12"
+                class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-sky-400 px-3 py-2 text-sm text-slate-100 outline-none" />
+            </div>
+            <div>
+              <label for="battleMode" class="block text-[11px] text-slate-400 mb-1">モード</label>
+              <select id="battleMode"
+                class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-sky-400 px-3 py-2 text-sm text-slate-100 outline-none">
+                <option value="ffa">個人戦 (FFA / 最大4人)</option>
+                <option value="team">チーム戦 (A vs B)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3">
+            <div>
+              <label for="playerCount" class="block text-[11px] text-slate-400 mb-1">ロビー人数 (AI補完含む)</label>
+              <select id="playerCount"
+                class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-sky-400 px-3 py-2 text-sm text-slate-100 outline-none">
+                <option value="1">1人 (vs AI)</option>
+                <option value="2">2人対戦</option>
+                <option value="3">3人対戦</option>
+                <option value="4">4人対戦</option>
+              </select>
+            </div>
+            <div>
+              <label for="playerTeam" class="block text-[11px] text-slate-400 mb-1">自分のチーム</label>
+              <select id="playerTeam"
+                class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-sky-400 px-3 py-2 text-sm text-slate-100 outline-none">
+                <option value="A">チーム A</option>
+                <option value="B">チーム B</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex flex-wrap sm:flex-nowrap gap-2 mb-2.5">
+            <button id="createLobbyBtn" class="btn-accent flex-1 py-2.5 px-3 rounded-xl text-sm font-bold text-slate-950">
+              ロビー作成
+            </button>
+            <input id="lobbyCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="6桁番号"
+              class="w-28 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-sky-400 px-2.5 py-2 text-sm text-center tracking-widest text-sky-300 font-bold outline-none" />
+            <button id="joinLobbyBtn" class="py-2.5 px-4 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+              参加
+            </button>
+          </div>
+          <div id="lobbyInfo" class="text-xs text-slate-400">ロビーID: 未作成</div>
+        </section>
+      </div>
+
+      <!-- Right Column: Square Arena -->
+      <div class="lg:col-span-7 flex flex-col gap-4">
+        <section class="panel rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <h2 class="text-base font-bold text-slate-100">バトルリング</h2>
+              <span id="battleTimer" class="text-xs font-bold text-slate-300 bg-slate-800/90 border border-slate-700 px-2.5 py-0.5 rounded-full">00:00</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="startBattleBtn" class="btn-primary py-2 px-5 rounded-xl text-sm font-bold text-white">
+                バトル開始
+              </button>
+              <button id="resetBattleBtn" class="py-2 px-4 rounded-xl text-sm font-semibold bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 transition">
+                リセット
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Fighters HUD -->
+          <div id="turnHud" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+
+          <!-- Square Responsive Canvas + Telop Overlay -->
+          <div id="arenaContainer" class="relative w-full max-w-[600px] aspect-square mx-auto rounded-2xl overflow-hidden border-2 border-slate-600/80 shadow-[0_0_48px_rgba(56,189,248,0.16)]">
+            <canvas id="arena"></canvas>
+            <!-- Overlay for Appearance / Finish Telops -->
+            <div id="telopOverlay" class="pointer-events-none absolute inset-0 flex items-center justify-center z-20 hidden px-4">
+              <div id="telopCard" class="w-full py-5 px-4 text-center backdrop-blur-sm border-y-2 shadow-2xl">
+                <div id="telopSub" class="text-xs sm:text-sm font-black tracking-[0.28em] uppercase mb-1"></div>
+                <div id="telopMain" class="text-2xl sm:text-4xl font-black tracking-wider drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)]"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Battle Log -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-bold text-slate-300">バトルログ</span>
+              <span id="winnerBadge" class="text-xs font-bold text-emerald-300"></span>
+            </div>
+            <div id="battleLog" class="h-36 sm:h-40 overflow-y-auto rounded-xl bg-slate-950/90 border border-slate-800 p-3 text-xs leading-relaxed space-y-1">
+              <div class="text-slate-400">キャラを作成して「バトル開始」を押してください。</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. ATTRIBUTES & STRICT NORMAL STAT CAPS
+    // =========================================================================
+    const ELEMENTS = {
+      fire:    { label: '炎', color: '#ff5c38', glow: '#ffae52', bg: 'radial-gradient(circle at 35% 30%, #ffd08a, #ff5c38 60%, #7f1d1d)' },
+      ice:     { label: '氷', color: '#38bdf8', glow: '#bae6fd', bg: 'radial-gradient(circle at 35% 30%, #e0f2fe, #38bdf8 60%, #0c4a6e)' },
+      thunder: { label: '雷', color: '#facc15', glow: '#fef08a', bg: 'radial-gradient(circle at 35% 30%, #fef9c3, #eab308 60%, #422006)' },
+      light:   { label: '光', color: '#f8fafc', glow: '#fde047', bg: 'radial-gradient(circle at 35% 30%, #ffffff, #cbd5e1 60%, #475569)' },
+      dark:    { label: '闇', color: '#a855f7', glow: '#e879f9', bg: 'radial-gradient(circle at 35% 30%, #f5d0fe, #9333ea 60%, #2e1065)' },
+      wind:    { label: '風', color: '#34d399', glow: '#a7f3d0', bg: 'radial-gradient(circle at 35% 30%, #d1fae5, #10b981 60%, #064e3b)' },
+      earth:   { label: '土', color: '#d97706', glow: '#fcd34d', bg: 'radial-gradient(circle at 35% 30%, #fde68a, #b45309 60%, #451a03)' }
+    };
+
+    // 通常生成時の厳密な上限キャップ
+    const NORMAL_CAPS = {
+      hpMin: 850, hpMax: 1350,
+      atkMin: 48, atkMax: 92,
+      spdMin: 1.8, spdMax: 3.4,
+      skillDmgMin: 90, skillDmgMax: 180,
+      ctMin: 4.5, ctMax: 7.5
+    };
+
+    // 完全一致の5体
+    const SPECIAL_ROSTER = {
+      'アストラル・ゼノ': {
+        name: 'アストラル・ゼノ',
+        element: 'light',
+        hp: 2600, maxHp: 2600, atk: 145, spd: 3.8, range: 260,
+        weapon: '終焉の天球儀',
+        weaponType: 'orbit',
+        skillName: 'ジェネシス・レイ',
+        skillType: 'genesis_ray',
+        skillCooldown: 4.0,
+        skillDamage: 290,
+        specialCode: 'xeno',
+        accent: '#fde047',
+        telopSub: 'ジェネシス降臨'
+      },
+      'アビス・レヴィアタン': {
+        name: 'アビス・レヴィアタン',
+        element: 'dark',
+        hp: 2750, maxHp: 2750, atk: 138, spd: 3.3, range: 175,
+        weapon: '虚空の大鎌',
+        weaponType: 'scythe',
+        skillName: 'イベント・ホライゾン',
+        skillType: 'event_horizon',
+        skillCooldown: 5.0,
+        skillDamage: 320,
+        specialCode: 'leviathan',
+        accent: '#e879f9',
+        telopSub: '深淵より顕現'
+      },
+      'イグニス・ヴァルカン': {
+        name: 'イグニス・ヴァルカン',
+        element: 'fire',
+        hp: 2550, maxHp: 2550, atk: 158, spd: 4.1, range: 130,
+        weapon: '太陽の双剣',
+        weaponType: 'twinblades',
+        skillName: 'スーパーノヴァ',
+        skillType: 'supernova',
+        skillCooldown: 4.5,
+        skillDamage: 340,
+        specialCode: 'vulcan',
+        accent: '#fb923c',
+        telopSub: '業火の覇者'
+      },
+      'コキュートス・ゼロ': {
+        name: 'コキュートス・ゼロ',
+        element: 'ice',
+        hp: 2650, maxHp: 2650, atk: 136, spd: 3.5, range: 290,
+        weapon: '氷晶の魔槍',
+        weaponType: 'lance',
+        skillName: 'アブソリュート・ゼロ',
+        skillType: 'absolute_zero',
+        skillCooldown: 5.5,
+        skillDamage: 310,
+        specialCode: 'cocytus',
+        accent: '#7dd3fc',
+        telopSub: '絶対零度降臨'
+      },
+      'トール・オーヴァードライブ': {
+        name: 'トール・オーヴァードライブ',
+        element: 'thunder',
+        hp: 2500, maxHp: 2500, atk: 150, spd: 4.4, range: 150,
+        weapon: '神鳴の戦鎚',
+        weaponType: 'hammer',
+        skillName: 'ラグナロク・ボルト',
+        skillType: 'ragnarok_bolt',
+        skillCooldown: 3.5,
+        skillDamage: 280,
+        specialCode: 'thor',
+        accent: '#facc15',
+        telopSub: '雷霆降臨'
+      }
+    };
+
+    // =========================================================================
+    // 2. TOAST & TELOP OVERLAY
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const styles = type === 'error'
+        ? 'bg-rose-950/95 border-rose-500/60 text-rose-200'
+        : type === 'success'
+        ? 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200'
+        : 'bg-slate-900/95 border-sky-500/50 text-sky-100';
+      el.className = `px-4 py-2.5 rounded-xl border text-xs font-bold shadow-xl backdrop-blur-md transition-all duration-300 ${styles}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    let telopTimeout = null;
+    function showTelop(subText, mainText, color = '#38bdf8', durationMs = 2200) {
+      const overlay = document.getElementById('telopOverlay');
+      const card = document.getElementById('telopCard');
+      const sub = document.getElementById('telopSub');
+      const main = document.getElementById('telopMain');
+
+      if (telopTimeout) clearTimeout(telopTimeout);
+
+      sub.textContent = subText;
+      main.textContent = mainText;
+      sub.style.color = color;
+      main.style.color = '#ffffff';
+      main.style.textShadow = `0 0 24px ${color}, 0 4px 16px rgba(0,0,0,0.9)`;
+      card.style.borderColor = color;
+      card.style.background = `linear-gradient(90deg, rgba(7,10,18,0.08) 0%, rgba(7,10,18,0.88) 25%, rgba(7,10,18,0.88) 75%, rgba(7,10,18,0.08) 100%)`;
+      card.style.setProperty('--telop-dur', `${durationMs / 1000}s`);
+
+      overlay.classList.remove('hidden');
+      card.classList.remove('telop-animate');
+      void card.offsetWidth;
+      card.classList.add('telop-animate');
+
+      telopTimeout = setTimeout(() => {
+        overlay.classList.add('hidden');
+      }, durationMs);
+    }
+
+    function hideTelop() {
+      if (telopTimeout) clearTimeout(telopTimeout);
+      document.getElementById('telopOverlay').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 3. TEXT-TO-ORB GENERATOR
+    // =========================================================================
+    function hashStr(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return Math.abs(h);
+    }
+
+    function detectElement(text) {
+      const t = text.toLowerCase();
+      if (/炎|火|紅蓮|マグマ|太陽|焼|爆|fire|flame/.test(t)) return 'fire';
+      if (/氷|雪|凍|冷|水|蒼|ice|frost|snow/.test(t)) return 'ice';
+      if (/雷|電|稲妻|プラズマ|轟|thunder|bolt/.test(t)) return 'thunder';
+      if (/光|聖|天使|輝|星|白|light|holy/.test(t)) return 'light';
+      if (/闇|影|魔|黒|虚無|深淵|dark|void|shadow/.test(t)) return 'dark';
+      if (/風|疾風|嵐|竜巻|翼|緑|wind|gale/.test(t)) return 'wind';
+      if (/土|岩|鋼|盾|重|大地|earth|stone|iron/.test(t)) return 'earth';
+      const keys = Object.keys(ELEMENTS);
+      return keys[hashStr(text) % keys.length];
+    }
+
+    function detectWeaponType(text, h) {
+      if (/双剣|二刀|ツイン/.test(text)) return 'twinblades';
+      if (/大鎌|鎌|サイス/.test(text)) return 'scythe';
+      if (/槍|ランス|スピア/.test(text)) return 'lance';
+      if (/鎚|ハンマー|斧|鈍器|鉄球/.test(text)) return 'hammer';
+      if (/天球|オーブ|宝珠|魔法|杖|光線/.test(text)) return 'orbit';
+      const types = ['sword', 'lance', 'hammer', 'scythe', 'twinblades'];
+      return types[h % types.length];
+    }
+
+    function generateOrbFromText(rawText) {
+      const text = rawText.trim();
+      if (!text) return null;
+
+      if (Object.prototype.hasOwnProperty.call(SPECIAL_ROSTER, text)) {
+        const s = SPECIAL_ROSTER[text];
+        return {
+          id: 'orb_' + Math.random().toString(36).slice(2, 9),
+          ...s,
+          prompt: text,
+          isSpecial: true
+        };
+      }
+
+      const h = hashStr(text);
+      const element = detectElement(text);
+      const weaponType = detectWeaponType(text, h);
+      const isTank = /盾|重|守|硬|城|壁|鉄|鋼|回復|tank|guard/.test(text);
+      const isSpeed = /速|疾|瞬|忍|暗殺|風|双剣|スピード|fast|speed/.test(text);
+      const isRange = /弓|銃|槍|魔法|杖|遠|レーザー|光線|bow|gun|mage/.test(text) || weaponType === 'orbit' || weaponType === 'lance';
+
+      const r1 = (h % 100) / 100;
+      const r2 = ((h >> 4) % 100) / 100;
+
+      let hp = Math.round(NORMAL_CAPS.hpMin + r1 * (NORMAL_CAPS.hpMax - NORMAL_CAPS.hpMin));
+      let atk = Math.round(NORMAL_CAPS.atkMin + (1 - r1) * (NORMAL_CAPS.atkMax - NORMAL_CAPS.atkMin));
+      let spd = +(NORMAL_CAPS.spdMin + r2 * (NORMAL_CAPS.spdMax - NORMAL_CAPS.spdMin)).toFixed(2);
+      const range = isRange ? 185 + (h % 45) : 92 + (h % 30);
+
+      if (isTank) {
+        hp += 180;
+        atk -= 10;
+        spd = +(spd - 0.35).toFixed(2);
+      }
+      if (isSpeed) {
+        spd = +(spd + 0.5).toFixed(2);
+        hp -= 100;
+      }
+
+      // 厳密なキャップ適用
+      hp = Math.max(NORMAL_CAPS.hpMin, Math.min(NORMAL_CAPS.hpMax, hp));
+      atk = Math.max(NORMAL_CAPS.atkMin, Math.min(NORMAL_CAPS.atkMax, atk));
+      spd = Math.max(NORMAL_CAPS.spdMin, Math.min(NORMAL_CAPS.spdMax, spd));
+
+      const weaponNames = {
+        fire: ['ブレイズブレード', '灼熱の大斧', '火炎の魔杖'],
+        ice: ['フロストエッジ', '氷結の長槍', '蒼氷の宝珠'],
+        thunder: ['サンダーハンマー', '紫電の双剣', '放電コイル'],
+        light: ['シャインランス', '聖光の大剣', 'プリズムオーブ'],
+        dark: ['シャドウサイス', '闇の魔導書', '冥府の大鎌'],
+        wind: ['ゲイルダガー', '烈風の双剣', '旋風の槍'],
+        earth: ['グラナイトハンマー', '岩砕の戦斧', '大地の拳']
+      };
+      const skillNames = {
+        fire: ['フレイムウェーブ', 'ヒートインパクト'],
+        ice: ['アイススパイク', 'コールドノヴァ'],
+        thunder: ['スパークチェイン', 'サンダーストライク'],
+        light: ['ホーリービーム', 'ルミナスバースト'],
+        dark: ['ダークパルス', 'シャドウバインド'],
+        wind: ['ウィンドカッター', 'テンペストダッシュ'],
+        earth: ['ロッククラッシュ', 'クエイクショック']
+      };
+
+      const wList = weaponNames[element];
+      const sList = skillNames[element];
+      const weapon = wList[h % wList.length];
+      const skillName = sList[(h >> 2) % sList.length];
+      const skillCooldown = +(Math.max(NORMAL_CAPS.ctMin, Math.min(NORMAL_CAPS.ctMax, NORMAL_CAPS.ctMin + ((h >> 6) % 31) / 10))).toFixed(1);
+      const skillDamage = Math.max(NORMAL_CAPS.skillDmgMin, Math.min(NORMAL_CAPS.skillDmgMax, Math.round(NORMAL_CAPS.skillDmgMin + ((h >> 8) % (NORMAL_CAPS.skillDmgMax - NORMAL_CAPS.skillDmgMin + 1)))));
+
+      return {
+        id: 'orb_' + Math.random().toString(36).slice(2, 9),
+        name: text.length > 12 ? text.slice(0, 12) : text,
+        element,
+        hp, maxHp: hp,
+        atk, spd, range,
+        weapon,
+        weaponType,
+        skillName,
+        skillType: 'standard',
+        skillCooldown,
+        skillDamage,
+        prompt: text,
+        isSpecial: false,
+        accent: ELEMENTS[element].glow
+      };
+    }
+
+    // =========================================================================
+    // 4. ROSTER & LOBBY MANAGEMENT
+    // =========================================================================
+    let roster = [];
+    const lobby = { code: null, mode: 'ffa', count: 1 };
+
+    const charPromptEl = document.getElementById('charPrompt');
+    const rosterList = document.getElementById('rosterList');
+    const rosterCount = document.getElementById('rosterCount');
+    const emptyRoster = document.getElementById('emptyRoster');
+    const battleLog = document.getElementById('battleLog');
+
+    function addLog(msg, color = '#e2e8f0') {
+      const div = document.createElement('div');
+      div.style.color = color;
+      div.textContent = msg;
+      battleLog.prepend(div);
+      while (battleLog.children.length > 60) {
+        battleLog.lastChild.remove();
+      }
+    }
+
+    function renderRoster() {
+      rosterCount.textContent = `${roster.length} / 3`;
+      rosterList.innerHTML = '';
+      emptyRoster.classList.toggle('hidden', roster.length > 0);
+
+      roster.forEach((orb, idx) => {
+        const el = ELEMENTS[orb.element];
+        const card = document.createElement('div');
+        card.className = 'flex items-center gap-3 p-3 rounded-xl bg-slate-950/85 border border-slate-800 hover:border-slate-600 transition';
+        card.innerHTML = `
+          <div class="w-11 h-11 rounded-full shrink-0 flex items-center justify-center font-black text-slate-950 text-sm shadow-lg"
+               style="background:${el.bg}; box-shadow: 0 0 12px ${el.color}55;">
+            ${idx + 1}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-sm text-white truncate">
+              ${orb.name} <span class="text-xs font-normal text-slate-400">(${el.label})</span>
+            </div>
+            <div class="text-[11px] text-slate-400 mt-0.5 truncate">
+              HP ${orb.maxHp} / ATK ${orb.atk} / SPD ${orb.spd} / ${orb.weapon}
+            </div>
+            <div class="text-[11px] text-sky-300 mt-0.5 truncate">
+              スキル: ${orb.skillName} (CT ${orb.skillCooldown}s)
+            </div>
+          </div>
+          <div class="flex flex-col gap-1 shrink-0">
+            <button data-act="up" data-i="${idx}" ${idx === 0 ? 'disabled' : ''}
+              class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-[10px] font-bold">▲</button>
+            <button data-act="down" data-i="${idx}" ${idx === roster.length - 1 ? 'disabled' : ''}
+              class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-[10px] font-bold">▼</button>
+            <button data-act="del" data-i="${idx}"
+              class="px-2 py-0.5 rounded bg-rose-950/70 hover:bg-rose-900 text-rose-300 text-[10px] font-bold">✕</button>
+          </div>
+        `;
+        rosterList.appendChild(card);
+      });
+
+      rosterList.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.i);
+          const act = btn.dataset.act;
+          if (act === 'del') roster.splice(i, 1);
+          if (act === 'up' && i > 0) [roster[i - 1], roster[i]] = [roster[i], roster[i - 1]];
+          if (act === 'down' && i < roster.length - 1) [roster[i], roster[i + 1]] = [roster[i + 1], roster[i]];
+          renderRoster();
+        });
+      });
+    }
+
+    document.getElementById('genBtn').addEventListener('click', () => {
+      if (roster.length >= 3) {
+        showToast('編成は最大3体までです。入れ替える場合は削除してください。', 'error');
+        return;
+      }
+      const orb = generateOrbFromText(charPromptEl.value);
+      if (!orb) {
+        showToast('テキストを入力してください。', 'error');
+        return;
+      }
+      roster.push(orb);
+      charPromptEl.value = '';
+      renderRoster();
+      addLog(`「${orb.name}」を生成しました（${ELEMENTS[orb.element].label}属性 / 武器: ${orb.weapon}）。`, '#7dd3fc');
+      showToast(`「${orb.name}」を生成しました！`, 'success');
+    });
+
+    document.getElementById('presetBtn').addEventListener('click', () => {
+      const samples = [
+        '紅蓮の炎を纏う疾風の双剣士',
+        '絶対零度の盾で仲間を守る氷の守護者',
+        '稲妻を操るハンマーの戦乙女',
+        '光を放つ天球儀の魔導士',
+        '闇の大鎌で敵を刈り取る影の騎士'
+      ];
+      charPromptEl.value = samples[Math.floor(Math.random() * samples.length)];
+    });
+
+    document.getElementById('createLobbyBtn').addEventListener('click', () => {
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      lobby.code = code;
+      lobby.mode = document.getElementById('battleMode').value;
+      lobby.count = Number(document.getElementById('playerCount').value);
+      document.getElementById('lobbyInfo').innerHTML = `ロビーID: <strong class="text-sky-300 tracking-widest">${code}</strong>（${lobby.count}人 / ${lobby.mode === 'team' ? 'チーム戦' : '個人戦'}）`;
+      document.getElementById('connStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-400"></span><span>ロビー ${code}</span>`;
+      addLog(`ロビー [${code}] を作成しました。`, '#34d399');
+      showToast(`ロビー [${code}] を作成しました！`, 'success');
+    });
+
+    document.getElementById('joinLobbyBtn').addEventListener('click', () => {
+      const code = document.getElementById('lobbyCodeInput').value.trim();
+      if (!/^\d{6}$/.test(code)) {
+        showToast('6桁の数字を入力してください。', 'error');
+        return;
+      }
+      lobby.code = code;
+      document.getElementById('lobbyInfo').innerHTML = `ロビーID: <strong class="text-sky-300 tracking-widest">${code}</strong> に参加中`;
+      document.getElementById('connStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-400"></span><span>ロビー ${code}</span>`;
+      addLog(`ロビー [${code}] に参加しました。`, '#34d399');
+      showToast(`ロビー [${code}] に参加しました！`, 'success');
+    });
+
+    // =========================================================================
+    // 5. BATTLE ENGINE (RANDOM MOVEMENT, BIG WEAPONS, FLASHY VFX, TELOPS)
+    // =========================================================================
+    const canvas = document.getElementById('arena');
+    const ctx = canvas.getContext('2d');
+    const ARENA_SIZE = 600;
+    const PAD = 32;
+
+    let battleActive = false;
+    let entities = [];
+    let effects = [];
+    let particles = [];
+    let projectiles = [];
+    let fighters = [];
+    let simTime = 0;
+    let shakePower = 0;
+    let autoResetTimer = null;
+
+    function resizeCanvas() {
+      const container = document.getElementById('arenaContainer');
+      const rect = container.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.round(rect.width * dpr));
+      canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    }
+
+    function addShake(amount) {
+      shakePower = Math.min(24, Math.max(shakePower, amount));
+    }
+
+    function spawnParticles(x, y, color, count = 16, speedMin = 60, speedMax = 260, size = 4) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = speedMin + Math.random() * (speedMax - speedMin);
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 0.35 + Math.random() * 0.45,
+          maxLife: 0.8,
+          color,
+          size: size * (0.6 + Math.random() * 0.8)
+        });
+      }
+    }
+
+    function triggerSpecialEntrance(ent) {
+      const color = ent.accent || ELEMENTS[ent.element].glow;
+      addShake(20);
+      effects.push({ type: 'ring', x: ent.x, y: ent.y, r: 290, life: 1.15, maxLife: 1.15, color });
+      effects.push({ type: 'ring', x: ent.x, y: ent.y, r: 170, life: 0.85, maxLife: 0.85, color: '#ffffff' });
+      spawnParticles(ent.x, ent.y, color, 56, 100, 420, 6);
+      showTelop(ent.telopSub || '降臨', ent.name, color, 2200);
+      addLog(`【${ent.telopSub}】${ent.name} がバトルリングに顕現！`, color);
+    }
+
+    function createAiTeam(label, team) {
+      const aiPrompts = ['蒼い氷の槍使い', '燃え盛る火の闘士', '風の双剣アタッカー'];
+      return {
+        name: label,
+        team,
+        isPlayer: false,
+        queue: aiPrompts.map((p, i) => {
+          const o = generateOrbFromText(`${p} #${label}${i}`);
+          o.name = `${label}-${i + 1}`;
+          return o;
+        }),
+        index: 0
+      };
+    }
+
+    function spawnEntity(fighter, x, y) {
+      const base = fighter.queue[fighter.index];
+      if (!base) return null;
+      const moveAngle = Math.random() * Math.PI * 2;
+      const initSpeed = base.spd * 58;
+      return {
+        fighter,
+        ...base,
+        hp: base.maxHp,
+        x, y,
+        vx: Math.cos(moveAngle) * initSpeed,
+        vy: Math.sin(moveAngle) * initSpeed,
+        dashTimer: 0.4 + Math.random() * 1.0,
+        radius: base.isSpecial ? 25 : 21,
+        atkCd: 0.35,
+        skillCd: base.skillCooldown * 0.6,
+        stunTimer: 0,
+        burnTimer: 0,
+        burnTick: 0,
+        angle: moveAngle,
+        swingTimer: 0,
+        swingDir: 1,
+        hitFlash: 0
+      };
+    }
+
+    function resetBattleState(silent = false) {
+      if (autoResetTimer) {
+        clearTimeout(autoResetTimer);
+        autoResetTimer = null;
+      }
+      battleActive = false;
+      entities = [];
+      projectiles = [];
+      effects = [];
+      particles = [];
+      simTime = 0;
+      shakePower = 0;
+      hideTelop();
+      document.getElementById('battleTimer').textContent = '00:00';
+      document.getElementById('winnerBadge').textContent = '';
+      document.getElementById('turnHud').innerHTML = '';
+      if (!silent) addLog('バトルをリセットしました。', '#94a3b8');
+    }
+
+    function setupBattle() {
+      resetBattleState(true);
+      if (roster.length === 0) {
+        roster.push(generateOrbFromText('炎のブレイドナイト'));
+        renderRoster();
+        showToast('テスト用に「炎のブレイドナイト」を自動編成しました。', 'info');
+      }
+
+      const mode = document.getElementById('battleMode').value;
+      const pCount = Number(document.getElementById('playerCount').value);
+      const myTeam = document.getElementById('playerTeam').value;
+      const myName = document.getElementById('playerName').value.trim() || 'プレイヤー1';
+
+      fighters = [
+        { name: myName, team: mode === 'team' ? myTeam : 'P1', isPlayer: true, queue: roster.map(r => ({ ...r })), index: 0 }
+      ];
+
+      const total = Math.max(2, pCount);
+      for (let i = 1; i < total; i++) {
+        const t = mode === 'team' ? (i % 2 === 1 ? (myTeam === 'A' ? 'B' : 'A') : myTeam) : `P${i + 1}`;
+        fighters.push(createAiTeam(`AI-${i}`, t));
+      }
+
+      const spawns = [
+        [PAD + 90, PAD + 90],
+        [ARENA_SIZE - PAD - 90, ARENA_SIZE - PAD - 90],
+        [ARENA_SIZE - PAD - 90, PAD + 90],
+        [PAD + 90, ARENA_SIZE - PAD - 90]
+      ];
+
+      battleActive = true;
+      battleLog.innerHTML = '';
+      addLog(`バトル開始！（${mode === 'team' ? 'チーム戦' : '個人戦'} / ${fighters.length}名）`, '#fde047');
+
+      let specialEntranceEntity = null;
+      fighters.forEach((f, idx) => {
+        const [sx, sy] = spawns[idx % spawns.length];
+        const ent = spawnEntity(f, sx, sy);
+        if (ent) {
+          entities.push(ent);
+          spawnParticles(sx, sy, ELEMENTS[ent.element].glow, 18, 40, 160, 4);
+          if (ent.isSpecial && !specialEntranceEntity) specialEntranceEntity = ent;
+        }
+      });
+
+      if (specialEntranceEntity) {
+        triggerSpecialEntrance(specialEntranceEntity);
+      }
+      updateHud();
+    }
+
+    function isEnemy(a, b) {
+      return a.fighter.team !== b.fighter.team;
+    }
+
+    function dealDamage(src, dst, dmg, isSkill = false) {
+      dst.hp = Math.max(0, dst.hp - dmg);
+      dst.hitFlash = 0.16;
+      spawnParticles(dst.x, dst.y, ELEMENTS[src.element].glow, isSkill ? 22 : 8, 60, isSkill ? 290 : 175, isSkill ? 5 : 3.5);
+      effects.push({
+        type: 'text',
+        x: dst.x + (Math.random() - 0.5) * 20,
+        y: dst.y - dst.radius - 8,
+        text: isSkill ? `${Math.round(dmg)}!` : `-${Math.round(dmg)}`,
+        life: 0.72,
+        maxLife: 0.72,
+        color: isSkill ? '#fde047' : '#ffffff',
+        big: isSkill
+      });
+      if (src.specialCode === 'leviathan') {
+        src.hp = Math.min(src.maxHp, src.hp + dmg * 0.35);
+      }
+    }
+
+    function triggerSkill(ent, target) {
+      ent.skillCd = ent.skillCooldown;
+      ent.swingTimer = 0.35;
+      ent.swingDir *= -1;
+      addLog(`[${ent.name}] スキル発動：${ent.skillName}！`, ent.accent || '#38bdf8');
+      const enemies = entities.filter(e => e.hp > 0 && isEnemy(ent, e));
+
+      if (ent.skillType === 'genesis_ray') {
+        addShake(16);
+        effects.push({ type: 'laser', x: ARENA_SIZE / 2, y: ARENA_SIZE / 2, angle: simTime, life: 1.3, maxLife: 1.3, color: '#fef08a' });
+        effects.push({ type: 'ring', x: ARENA_SIZE / 2, y: ARENA_SIZE / 2, r: 280, life: 0.9, maxLife: 0.9, color: '#ffffff' });
+        spawnParticles(ARENA_SIZE / 2, ARENA_SIZE / 2, '#fde047', 40, 100, 360, 5.5);
+        enemies.forEach(e => dealDamage(ent, e, ent.skillDamage, true));
+      } else if (ent.skillType === 'event_horizon') {
+        addShake(14);
+        effects.push({ type: 'blackhole', x: ARENA_SIZE / 2, y: ARENA_SIZE / 2, r: 210, life: 1.2, maxLife: 1.2, color: '#a855f7' });
+        enemies.forEach(e => {
+          e.x += (ARENA_SIZE / 2 - e.x) * 0.65;
+          e.y += (ARENA_SIZE / 2 - e.y) * 0.65;
+          dealDamage(ent, e, ent.skillDamage, true);
+        });
+        spawnParticles(ARENA_SIZE / 2, ARENA_SIZE / 2, '#e879f9', 38, 80, 320, 5);
+        ent.hp = Math.min(ent.maxHp, ent.hp + 240);
+      } else if (ent.skillType === 'supernova') {
+        addShake(18);
+        effects.push({ type: 'ring', x: ent.x, y: ent.y, r: 270, life: 0.95, maxLife: 0.95, color: '#ff5c38' });
+        effects.push({ type: 'ring', x: ent.x, y: ent.y, r: 190, life: 0.7, maxLife: 0.7, color: '#fde047' });
+        spawnParticles(ent.x, ent.y, '#ff7b29', 50, 100, 420, 6);
+        enemies.forEach(e => {
+          if (Math.hypot(e.x - ent.x, e.y - ent.y) < 285) {
+            dealDamage(ent, e, ent.skillDamage, true);
+            e.burnTimer = 3.2;
+          }
+        });
+      } else if (ent.skillType === 'absolute_zero') {
+        addShake(13);
+        effects.push({ type: 'ring', x: ARENA_SIZE / 2, y: ARENA_SIZE / 2, r: 320, life: 1.15, maxLife: 1.15, color: '#7dd3fc' });
+        spawnParticles(ARENA_SIZE / 2, ARENA_SIZE / 2, '#bae6fd', 44, 90, 340, 5.5);
+        enemies.forEach(e => {
+          e.stunTimer = Math.max(e.stunTimer, 2.5);
+          dealDamage(ent, e, ent.skillDamage, true);
+          effects.push({ type: 'iceburst', x: e.x, y: e.y, r: 58, life: 0.9, maxLife: 0.9, color: '#7dd3fc' });
+        });
+      } else if (ent.skillType === 'ragnarok_bolt') {
+        addShake(15);
+        enemies.forEach(e => {
+          effects.push({ type: 'bolt', x: e.x, y: e.y, life: 0.5, maxLife: 0.5, color: '#facc15' });
+          effects.push({ type: 'bolt', x: e.x + 18, y: e.y, life: 0.42, maxLife: 0.42, color: '#60a5fa' });
+          spawnParticles(e.x, e.y, '#fef08a', 26, 80, 300, 4.5);
+          e.stunTimer = Math.max(e.stunTimer, 1.0);
+          dealDamage(ent, e, ent.skillDamage, true);
+        });
+      } else {
+        addShake(7);
+        const col = ELEMENTS[ent.element].color;
+        effects.push({ type: 'ring', x: target.x, y: target.y, r: 110, life: 0.55, maxLife: 0.55, color: col });
+        spawnParticles(target.x, target.y, ELEMENTS[ent.element].glow, 22, 60, 240, 4.5);
+        dealDamage(ent, target, ent.skillDamage, true);
+      }
+    }
+
+    function updateHud() {
+      const sec = Math.floor(simTime);
+      document.getElementById('battleTimer').textContent =
+        `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+
+      const hud = document.getElementById('turnHud');
+      hud.innerHTML = fighters.map(f => {
+        const alive = Math.max(0, f.queue.length - f.index);
+        const cur = f.queue[f.index];
+        const ent = entities.find(e => e.fighter === f && e.hp > 0);
+        const hpPct = ent ? Math.max(0, Math.round((ent.hp / ent.maxHp) * 100)) : 0;
+        const ctPct = ent ? Math.max(0, Math.round((1 - ent.skillCd / ent.skillCooldown) * 100)) : 0;
+        const border = f.team === 'A' || f.team === 'P1' ? 'border-sky-500/50' : 'border-rose-500/50';
+        return `
+          <div class="rounded-xl bg-slate-950/90 border ${border} p-2 text-[11px] ${alive === 0 ? 'opacity-45' : ''}">
+            <div class="flex items-center justify-between font-bold text-slate-200 mb-0.5">
+              <span class="truncate">${f.name}</span>
+              <span class="text-[10px] text-slate-400">残${alive}</span>
+            </div>
+            <div class="truncate text-slate-400 text-[10px] mb-1">${cur ? cur.name : '敗退'}</div>
+            <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden mb-1">
+              <div class="h-full bg-emerald-400 transition-all duration-100" style="width:${hpPct}%"></div>
+            </div>
+            <div class="h-1 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full bg-sky-400 transition-all duration-100" style="width:${ctPct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function step(dt) {
+      simTime += dt;
+      if (shakePower > 0) shakePower = Math.max(0, shakePower - dt * 38);
+
+      for (const ent of entities) {
+        if (ent.hp <= 0) continue;
+        if (ent.hitFlash > 0) ent.hitFlash = Math.max(0, ent.hitFlash - dt);
+        if (ent.swingTimer > 0) ent.swingTimer = Math.max(0, ent.swingTimer - dt);
+
+        if (ent.burnTimer > 0) {
+          ent.burnTimer -= dt;
+          ent.burnTick -= dt;
+          if (ent.burnTick <= 0) {
+            ent.burnTick = 0.45;
+            ent.hp = Math.max(0, ent.hp - 30);
+            spawnParticles(ent.x, ent.y, '#ff7b29', 4, 20, 80, 3);
+          }
+        }
+
+        if (ent.stunTimer > 0) {
+          ent.stunTimer -= dt;
+          continue;
+        }
+
+        const enemies = entities.filter(e => e.hp > 0 && isEnemy(ent, e));
+        if (enemies.length === 0) continue;
+
+        enemies.sort((a, b) => Math.hypot(a.x - ent.x, a.y - ent.y) - Math.hypot(b.x - ent.x, b.y - ent.y));
+        const target = enemies[0];
+        const dx = target.x - ent.x;
+        const dy = target.y - ent.y;
+        const dist = Math.hypot(dx, dy) || 1;
+
+        // ランダム移動（揺らぎ＋急加速＋壁反射）
+        ent.dashTimer -= dt;
+        const maxSpd = ent.spd * 76;
+        if (ent.dashTimer <= 0) {
+          ent.dashTimer = 0.45 + Math.random() * 0.95;
+          const randAng = Math.random() * Math.PI * 2;
+          const toTargetAng = Math.atan2(dy, dx);
+          const chosen = Math.random() < 0.65 ? randAng : toTargetAng + (Math.random() - 0.5) * 1.1;
+          const burst = maxSpd * (0.95 + Math.random() * 0.55);
+          ent.vx = Math.cos(chosen) * burst;
+          ent.vy = Math.sin(chosen) * burst;
+          spawnParticles(ent.x, ent.y, ELEMENTS[ent.element].glow, 4, 20, 70, 2.5);
+        }
+
+        ent.vx += (Math.random() - 0.5) * 260 * dt;
+        ent.vy += (Math.random() - 0.5) * 260 * dt;
+        const curSpd = Math.hypot(ent.vx, ent.vy) || 1;
+        if (curSpd > maxSpd * 1.45) {
+          ent.vx = (ent.vx / curSpd) * maxSpd * 1.45;
+          ent.vy = (ent.vy / curSpd) * maxSpd * 1.45;
+        }
+
+        ent.x += ent.vx * dt;
+        ent.y += ent.vy * dt;
+
+        // 壁反射
+        if (ent.x < PAD + ent.radius) { ent.x = PAD + ent.radius; ent.vx = Math.abs(ent.vx); }
+        if (ent.x > ARENA_SIZE - PAD - ent.radius) { ent.x = ARENA_SIZE - PAD - ent.radius; ent.vx = -Math.abs(ent.vx); }
+        if (ent.y < PAD + ent.radius) { ent.y = PAD + ent.radius; ent.vy = Math.abs(ent.vy); }
+        if (ent.y > ARENA_SIZE - PAD - ent.radius) { ent.y = ARENA_SIZE - PAD - ent.radius; ent.vy = -Math.abs(ent.vy); }
+
+        const targetAngle = Math.atan2(dy, dx);
+        ent.angle = ent.swingTimer > 0
+          ? targetAngle + Math.sin(ent.swingTimer * 28) * 1.35 * ent.swingDir
+          : ent.angle + dt * (ent.isSpecial ? 4.8 : 2.6);
+
+        // 通常攻撃
+        ent.atkCd -= dt;
+        if (ent.atkCd <= 0 && dist <= ent.range + 28) {
+          ent.atkCd = ent.isSpecial ? 0.52 : 0.8;
+          ent.swingTimer = 0.24;
+          ent.swingDir *= -1;
+          effects.push({
+            type: 'slash',
+            x: ent.x,
+            y: ent.y,
+            angle: targetAngle,
+            r: ent.radius + 32,
+            life: 0.22,
+            maxLife: 0.22,
+            color: ELEMENTS[ent.element].glow
+          });
+          if (ent.weaponType === 'orbit' || ent.weaponType === 'lance') {
+            projectiles.push({
+              x: ent.x, y: ent.y,
+              vx: (dx / dist) * 460, vy: (dy / dist) * 460,
+              src: ent, target, dmg: ent.atk,
+              color: ELEMENTS[ent.element].glow,
+              life: 1.4
+            });
+          } else {
+            dealDamage(ent, target, ent.atk, false);
+          }
+        }
+
+        // スキル自動発動
+        ent.skillCd -= dt;
+        if (ent.skillCd <= 0) {
+          triggerSkill(ent, target);
+        }
+      }
+
+      // 弾更新
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (Math.random() < 0.5) spawnParticles(p.x, p.y, p.color, 1, 10, 40, 2.5);
+        if (p.target.hp > 0 && Math.hypot(p.x - p.target.x, p.y - p.target.y) < p.target.radius + 10) {
+          dealDamage(p.src, p.target, p.dmg, false);
+          projectiles.splice(i, 1);
+          continue;
+        }
+        if (p.life <= 0) projectiles.splice(i, 1);
+      }
+
+      // 撃破＆次キャラ交代
+      for (let i = entities.length - 1; i >= 0; i--) {
+        const ent = entities[i];
+        if (ent.hp <= 0) {
+          addShake(10);
+          spawnParticles(ent.x, ent.y, ELEMENTS[ent.element].color, 34, 80, 320, 5.5);
+          addLog(`${ent.name} が撃破された！`, '#fb7185');
+          const f = ent.fighter;
+          f.index++;
+          const [rx, ry] = [ent.x, ent.y];
+          entities.splice(i, 1);
+          if (f.index < f.queue.length) {
+            const next = spawnEntity(f, rx, ry);
+            entities.push(next);
+            addLog(`${f.name} の次鋒「${next.name}」が登場！`, '#a7f3d0');
+            if (next.isSpecial) {
+              triggerSpecialEntrance(next);
+            }
+          }
+        }
+      }
+
+      // エフェクト更新
+      for (let i = effects.length - 1; i >= 0; i--) {
+        effects[i].life -= dt;
+        if (effects[i].life <= 0) effects.splice(i, 1);
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= 0.94;
+        pt.vy *= 0.94;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      updateHud();
+
+      // バトル終了判定 & テロップ + 自動リセット
+      const aliveTeams = [...new Set(entities.map(e => e.fighter.team))];
+      if (aliveTeams.length <= 1) {
+        battleActive = false;
+        const winEnt = entities[0];
+        if (aliveTeams.length === 1 && winEnt) {
+          const winnerName = document.getElementById('battleMode').value === 'team'
+            ? `チーム ${aliveTeams[0]}`
+            : winEnt.fighter.name;
+          document.getElementById('winnerBadge').textContent = `勝者: ${winnerName}`;
+          addLog(`=== バトル終了！ 勝者：${winnerName} ===`, '#34d399');
+          showTelop('VICTORY', winnerName, '#34d399', 3200);
+        } else {
+          document.getElementById('winnerBadge').textContent = '引き分け';
+          addLog('=== バトル終了！ 引き分け ===', '#fbbf24');
+          showTelop('DRAW', '引き分け', '#fbbf24', 3200);
+        }
+        autoResetTimer = setTimeout(() => {
+          resetBattleState(true);
+          addLog('次のバトルの準備が整いました。', '#94a3b8');
+        }, 3200);
+      }
+    }
+
+    function drawWeapon(ent) {
+      const el = ELEMENTS[ent.element];
+      const r = ent.radius;
+      const glow = ent.isSpecial ? ent.accent : el.glow;
+
+      ctx.save();
+      ctx.rotate(ent.angle);
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = ent.isSpecial ? 16 : 10;
+
+      if (ent.weaponType === 'scythe') {
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(r - 4, 0);
+        ctx.lineTo(r + 44, 0);
+        ctx.stroke();
+
+        ctx.strokeStyle = glow;
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.arc(r + 36, 2, 23, -Math.PI * 0.65, Math.PI * 0.25);
+        ctx.stroke();
+      } else if (ent.weaponType === 'twinblades') {
+        for (const s of [-1, 1]) {
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.moveTo(r, s * 10);
+          ctx.lineTo(r + 40, s * 18);
+          ctx.lineTo(r + 46, s * 6);
+          ctx.lineTo(r + 6, s * 4);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (ent.weaponType === 'lance') {
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.moveTo(r - 2, -6.5);
+        ctx.lineTo(r + 54, 0);
+        ctx.lineTo(r - 2, 6.5);
+        ctx.closePath();
+        ctx.fill();
+      } else if (ent.weaponType === 'hammer') {
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(r - 2, 0);
+        ctx.lineTo(r + 35, 0);
+        ctx.stroke();
+
+        ctx.fillStyle = glow;
+        ctx.fillRect(r + 27, -19, 19, 38);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(r + 27, -19, 19, 38);
+      } else if (ent.weaponType === 'orbit') {
+        for (let k = 0; k < 3; k++) {
+          const oa = (k * Math.PI * 2) / 3 + simTime * 2.6;
+          const ox = Math.cos(oa) * (r + 23);
+          const oy = Math.sin(oa) * (r + 23);
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.moveTo(r, -5.5);
+        ctx.lineTo(r + 46, 0);
+        ctx.lineTo(r, 5.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(r - 2, -12, 5, 24);
+      }
+
+      ctx.restore();
+    }
+
+    function draw() {
+      const scale = canvas.width / ARENA_SIZE;
+      ctx.save();
+      ctx.scale(scale, scale);
+
+      if (shakePower > 0.2) {
+        const sx = (Math.random() - 0.5) * shakePower;
+        const sy = (Math.random() - 0.5) * shakePower;
+        ctx.translate(sx, sy);
+      }
+
+      ctx.clearRect(-20, -20, ARENA_SIZE + 40, ARENA_SIZE + 40);
+
+      // 正方形リング
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(PAD, PAD, ARENA_SIZE - PAD * 2, ARENA_SIZE - PAD * 2);
+
+      // グリッド
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      ctx.lineWidth = 1;
+      for (let g = PAD + 67; g < ARENA_SIZE - PAD; g += 67) {
+        ctx.beginPath(); ctx.moveTo(g, PAD); ctx.lineTo(g, ARENA_SIZE - PAD); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(PAD, g); ctx.lineTo(ARENA_SIZE - PAD, g); ctx.stroke();
+      }
+
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ARENA_SIZE / 2, ARENA_SIZE / 2, 105, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // エフェクト
+      for (const ef of effects) {
+        const a = Math.max(0, ef.life / ef.maxLife);
+        ctx.save();
+        ctx.globalAlpha = a;
+        if (ef.type === 'ring') {
+          ctx.strokeStyle = ef.color;
+          ctx.lineWidth = 10 * a;
+          ctx.shadowColor = ef.color;
+          ctx.shadowBlur = 18;
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, ef.r * (1.15 - a * 0.55), 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (ef.type === 'blackhole') {
+          ctx.translate(ef.x, ef.y);
+          ctx.rotate(simTime * 5);
+          ctx.strokeStyle = ef.color;
+          ctx.lineWidth = 9 * a;
+          ctx.beginPath();
+          ctx.arc(0, 0, ef.r * 0.75 * a + 20, 0, Math.PI * 1.6);
+          ctx.stroke();
+          ctx.fillStyle = '#090214';
+          ctx.beginPath();
+          ctx.arc(0, 0, 52 * a + 10, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (ef.type === 'laser') {
+          ctx.translate(ef.x, ef.y);
+          ctx.rotate(ef.angle * 1.8);
+          ctx.shadowColor = ef.color;
+          ctx.shadowBlur = 24;
+          ctx.fillStyle = ef.color;
+          ctx.fillRect(-ARENA_SIZE, -22 * a, ARENA_SIZE * 2, 44 * a);
+          ctx.fillRect(-22 * a, -ARENA_SIZE, 44 * a, ARENA_SIZE * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-ARENA_SIZE, -8 * a, ARENA_SIZE * 2, 16 * a);
+          ctx.fillRect(-8 * a, -ARENA_SIZE, 16 * a, ARENA_SIZE * 2);
+        } else if (ef.type === 'bolt') {
+          ctx.strokeStyle = ef.color;
+          ctx.shadowColor = ef.color;
+          ctx.shadowBlur = 18;
+          ctx.lineWidth = 7 * a;
+          ctx.beginPath();
+          ctx.moveTo(ef.x + (Math.random() - 0.5) * 30, PAD);
+          ctx.lineTo(ef.x + (Math.random() - 0.5) * 40, (PAD + ef.y) * 0.5);
+          ctx.lineTo(ef.x, ef.y);
+          ctx.stroke();
+        } else if (ef.type === 'iceburst') {
+          ctx.strokeStyle = ef.color;
+          ctx.lineWidth = 4;
+          for (let k = 0; k < 6; k++) {
+            const ang = (k * Math.PI) / 3;
+            ctx.beginPath();
+            ctx.moveTo(ef.x, ef.y);
+            ctx.lineTo(ef.x + Math.cos(ang) * ef.r * (1.1 - a * 0.4), ef.y + Math.sin(ang) * ef.r * (1.1 - a * 0.4));
+            ctx.stroke();
+          }
+        } else if (ef.type === 'slash') {
+          ctx.strokeStyle = ef.color;
+          ctx.lineWidth = 8 * a;
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, ef.r, ef.angle - 0.85, ef.angle + 0.85);
+          ctx.stroke();
+        } else if (ef.type === 'text') {
+          ctx.fillStyle = ef.color;
+          ctx.font = ef.big ? '900 22px sans-serif' : 'bold 16px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.shadowColor = '#000';
+          ctx.shadowBlur = 6;
+          ctx.fillText(ef.text, ef.x, ef.y - (1 - a) * 34);
+        }
+        ctx.restore();
+      }
+
+      // パーティクル
+      for (const pt of particles) {
+        const a = Math.max(0, pt.life / pt.maxLife);
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = pt.color;
+        ctx.shadowColor = pt.color;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size * a, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 弾
+      for (const p of projectiles) {
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // キャラクター本体（球形＋大型武器）
+      for (const ent of entities) {
+        const el = ELEMENTS[ent.element];
+        ctx.save();
+        ctx.translate(ent.x, ent.y);
+
+        if (ent.isSpecial) {
+          ctx.strokeStyle = ent.accent;
+          ctx.lineWidth = 3;
+          ctx.shadowColor = ent.accent;
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.arc(0, 0, ent.radius + 11, ent.angle, ent.angle + Math.PI * 1.45);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(0, 0, ent.radius + 18, -ent.angle * 1.2, -ent.angle * 1.2 + Math.PI * 1.2);
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+        }
+
+        drawWeapon(ent);
+
+        const grad = ctx.createRadialGradient(-ent.radius * 0.3, -ent.radius * 0.3, 2, 0, 0, ent.radius);
+        grad.addColorStop(0, ent.hitFlash > 0 ? '#ffffff' : '#f8fafc');
+        grad.addColorStop(0.55, el.color);
+        grad.addColorStop(1, '#090d16');
+        ctx.fillStyle = grad;
+        ctx.shadowColor = ent.hitFlash > 0 ? '#ffffff' : el.color;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(0, 0, ent.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        if (ent.stunTimer > 0) {
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 3.5;
+          ctx.strokeRect(-ent.radius - 2, -ent.radius - 2, (ent.radius + 2) * 2, (ent.radius + 2) * 2);
+        }
+
+        const bw = 52;
+        const ratio = Math.max(0, ent.hp / ent.maxHp);
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        ctx.fillRect(-bw / 2, -ent.radius - 16, bw, 6.5);
+        ctx.fillStyle = ratio > 0.4 ? '#34d399' : '#fb7185';
+        ctx.fillRect(-bw / 2, -ent.radius - 16, bw * ratio, 6.5);
+
+        ctx.fillStyle = '#f1f5f9';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(ent.name, 0, ent.radius + 17);
+
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      if (battleActive) step(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    document.getElementById('startBattleBtn').addEventListener('click', setupBattle);
+    document.getElementById('resetBattleBtn').addEventListener('click', () => resetBattleState(false));
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('load', () => {
+      resizeCanvas();
+      renderRoster();
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+    });
+  </script>
+</body>
+</html>
