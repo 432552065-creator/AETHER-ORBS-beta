@@ -146,7 +146,10 @@
 
         <!-- Lobby Settings -->
         <section class="panel rounded-2xl p-4 sm:p-5">
-          <h2 class="text-sm sm:text-base font-bold text-slate-100 mb-3">ロビー設定 (6桁番号 / 最大4人)</h2>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm sm:text-base font-bold text-slate-100">ロビー設定 (6桁番号 / 最大4人)</h2>
+            <span id="lobbyPhaseBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300">未接続</span>
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
             <div>
               <label for="playerName" class="block text-[11px] text-slate-400 mb-1">プレイヤー名</label>
@@ -192,59 +195,116 @@
               参加
             </button>
           </div>
-          <div id="lobbyInfo" class="text-xs text-slate-400">ロビーID: 未作成</div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div id="lobbyInfo" class="text-xs text-slate-400 truncate">ロビーID: 未作成</div>
+            <button id="leaveLobbyBtn" class="hidden py-1 px-2.5 rounded-lg text-[11px] font-bold bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-rose-300 transition shrink-0">
+              ロビー退出
+            </button>
+          </div>
+
+          <!-- Live Participant List -->
+          <div id="lobbyParticipantsWrap" class="hidden border-t border-slate-800 pt-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-300">参加者リスト（リアルタイム）</span>
+              <span id="participantCountBadge" class="text-[11px] font-bold text-sky-300">0 / 4</span>
+            </div>
+            <div id="lobbyParticipantsList" class="flex flex-col gap-1.5 mb-3"></div>
+
+            <!-- Phase Actions -->
+            <button id="hostStartPrepBtn" class="hidden w-full btn-primary py-3 px-4 rounded-xl text-sm font-black text-white tracking-wide">
+              対戦（準備段階へ）
+            </button>
+            <button id="readyOkBtn" class="hidden w-full py-3.5 px-4 rounded-xl text-base font-black text-slate-950 bg-gradient-to-r from-emerald-400 to-teal-300 shadow-lg shadow-emerald-500/30 active:scale-[0.98] transition">
+              OK（準備完了）
+            </button>
+          </div>
         </section>
       </div>
 
       <!-- Right Column: Square Arena -->
       <div class="lg:col-span-7 flex flex-col gap-4">
         <section class="panel rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5">
+          <!-- Prominent Phase Banner -->
+          <div id="phaseBanner" class="hidden rounded-xl border px-3.5 py-2.5 text-center text-xs sm:text-sm font-black tracking-wide"></div>
+
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5">
-              <h2 class="text-base font-bold text-slate-100">バトルリング</h2>
-              <span id="battleTimer" class="text-xs font-bold text-slate-300 bg-slate-800/90 border border-slate-700 px-2.5 py-0.5 rounded-full">00:00</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <button id="startBattleBtn" class="btn-primary py-2 px-5 rounded-xl text-sm font-bold text-white">
-                バトル開始
-              </button>
-              <button id="resetBattleBtn" class="py-2 px-4 rounded-xl text-sm font-semibold bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 transition">
-                リセット
-              </button>
-            </div>
-          </div>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteField, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-          <!-- Active Fighters HUD -->
-          <div id="turnHud" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+    // =========================================================================
+    // 0. FIREBASE REAL-TIME MULTIPLAYER SETUP
+    //    ※ GitHub Pages等で動かす場合は、下の YOUR_FIREBASE_CONFIG に
+    //       ご自身のFirebaseプロジェクト設定を貼り付けてください。
+    // =========================================================================
+    const YOUR_FIREBASE_CONFIG = null;
+    /*
+    const YOUR_FIREBASE_CONFIG = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+    */
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'aether-orbs-app';
+    let fbConfig = null;
+    if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+      try { fbConfig = JSON.parse(__firebase_config); } catch (e) { fbConfig = null; }
+    } else if (YOUR_FIREBASE_CONFIG) {
+      fbConfig = YOUR_FIREBASE_CONFIG;
+    }
 
-          <!-- Square Responsive Canvas + Telop Overlay -->
-          <div id="arenaContainer" class="relative w-full max-w-[600px] aspect-square mx-auto rounded-2xl overflow-hidden border-2 border-slate-600/80 shadow-[0_0_48px_rgba(56,189,248,0.16)]">
-            <canvas id="arena"></canvas>
-            <!-- Overlay for Appearance / Finish Telops -->
-            <div id="telopOverlay" class="pointer-events-none absolute inset-0 flex items-center justify-center z-20 hidden px-4">
-              <div id="telopCard" class="w-full py-5 px-4 text-center backdrop-blur-sm border-y-2 shadow-2xl">
-                <div id="telopSub" class="text-xs sm:text-sm font-black tracking-[0.28em] uppercase mb-1"></div>
-                <div id="telopMain" class="text-2xl sm:text-4xl font-black tracking-wider drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)]"></div>
-              </div>
-            </div>
-          </div>
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let myUserId = 'local_' + Math.random().toString(36).slice(2, 10);
+    let firebaseReady = false;
+    let lobbyUnsub = null;
+    let currentLobbyData = null;
+    let lastStartedSeed = null;
 
-          <!-- Battle Log -->
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-xs font-bold text-slate-300">バトルログ</span>
-              <span id="winnerBadge" class="text-xs font-bold text-emerald-300"></span>
-            </div>
-            <div id="battleLog" class="h-36 sm:h-40 overflow-y-auto rounded-xl bg-slate-950/90 border border-slate-800 p-3 text-xs leading-relaxed space-y-1">
-              <div class="text-slate-400">キャラを作成して「バトル開始」を押してください。</div>
-            </div>
-          </div>
-        </section>
-      </div>
-    </div>
-  </main>
+    async function initFirebase() {
+      if (!fbConfig) return;
+      try {
+        const app = initializeApp(fbConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        if (currentUser) myUserId = currentUser.uid;
+        firebaseReady = true;
+        document.getElementById('connStatus').innerHTML =
+          `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>オンライン同期OK</span>`;
+      } catch (err) {
+        console.warn('Firebase init failed, falling back to offline mode:', err);
+        firebaseReady = false;
+      }
+    }
+    initFirebase();
 
-  <script>
+    function getLobbyRef(code) {
+      return doc(db, 'artifacts', appId, 'public', 'data', 'lobbies', code);
+    }
+
+    // 決定論的PRNG（スマホとiPadで同じバトルを再現するため）
+    let battleRng = Math.random;
+    function setBattleSeed(seed) {
+      let s = (Number(seed) >>> 0) || 123456789;
+      battleRng = () => {
+        s = (s + 0x6D2B79F5) >>> 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
     // =========================================================================
     // 1. ATTRIBUTES & STRICT NORMAL STAT CAPS
     // =========================================================================
@@ -355,291 +415,291 @@
       el.className = `px-4 py-2.5 rounded-xl border text-xs font-bold shadow-xl backdrop-blur-md transition-all duration-300 ${styles}`;
       el.textContent = msg;
       container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(-8px)';
-        setTimeout(() => el.remove(), 300);
-      }, 2400);
-    }
-
-    let telopTimeout = null;
-    function showTelop(subText, mainText, color = '#38bdf8', durationMs = 2200) {
-      const overlay = document.getElementById('telopOverlay');
-      const card = document.getElementById('telopCard');
-      const sub = document.getElementById('telopSub');
-      const main = document.getElementById('telopMain');
-
-      if (telopTimeout) clearTimeout(telopTimeout);
-
-      sub.textContent = subText;
-      main.textContent = mainText;
-      sub.style.color = color;
-      main.style.color = '#ffffff';
-      main.style.textShadow = `0 0 24px ${color}, 0 4px 16px rgba(0,0,0,0.9)`;
-      card.style.borderColor = color;
-      card.style.background = `linear-gradient(90deg, rgba(7,10,18,0.08) 0%, rgba(7,10,18,0.88) 25%, rgba(7,10,18,0.88) 75%, rgba(7,10,18,0.08) 100%)`;
-      card.style.setProperty('--telop-dur', `${durationMs / 1000}s`);
-
-      overlay.classList.remove('hidden');
-      card.classList.remove('telop-animate');
-      void card.offsetWidth;
-      card.classList.add('telop-animate');
-
-      telopTimeout = setTimeout(() => {
-        overlay.classList.add('hidden');
-      }, durationMs);
-    }
-
-    function hideTelop() {
-      if (telopTimeout) clearTimeout(telopTimeout);
-      document.getElementById('telopOverlay').classList.add('hidden');
-    }
-
-    // =========================================================================
-    // 3. TEXT-TO-ORB GENERATOR
-    // =========================================================================
-    function hashStr(str) {
-      let h = 2166136261;
-      for (let i = 0; i < str.length; i++) {
-        h ^= str.charCodeAt(i);
-        h = Math.imul(h, 16777619);
-      }
-      return Math.abs(h);
-    }
-
-    function detectElement(text) {
-      const t = text.toLowerCase();
-      if (/炎|火|紅蓮|マグマ|太陽|焼|爆|fire|flame/.test(t)) return 'fire';
-      if (/氷|雪|凍|冷|水|蒼|ice|frost|snow/.test(t)) return 'ice';
-      if (/雷|電|稲妻|プラズマ|轟|thunder|bolt/.test(t)) return 'thunder';
-      if (/光|聖|天使|輝|星|白|light|holy/.test(t)) return 'light';
-      if (/闇|影|魔|黒|虚無|深淵|dark|void|shadow/.test(t)) return 'dark';
-      if (/風|疾風|嵐|竜巻|翼|緑|wind|gale/.test(t)) return 'wind';
-      if (/土|岩|鋼|盾|重|大地|earth|stone|iron/.test(t)) return 'earth';
-      const keys = Object.keys(ELEMENTS);
-      return keys[hashStr(text) % keys.length];
-    }
-
-    function detectWeaponType(text, h) {
-      if (/双剣|二刀|ツイン/.test(text)) return 'twinblades';
-      if (/大鎌|鎌|サイス/.test(text)) return 'scythe';
-      if (/槍|ランス|スピア/.test(text)) return 'lance';
-      if (/鎚|ハンマー|斧|鈍器|鉄球/.test(text)) return 'hammer';
-      if (/天球|オーブ|宝珠|魔法|杖|光線/.test(text)) return 'orbit';
-      const types = ['sword', 'lance', 'hammer', 'scythe', 'twinblades'];
-      return types[h % types.length];
-    }
-
-    function generateOrbFromText(rawText) {
-      const text = rawText.trim();
-      if (!text) return null;
-
-      if (Object.prototype.hasOwnProperty.call(SPECIAL_ROSTER, text)) {
-        const s = SPECIAL_ROSTER[text];
-        return {
-          id: 'orb_' + Math.random().toString(36).slice(2, 9),
-          ...s,
-          prompt: text,
-          isSpecial: true
-        };
-      }
-
-      const h = hashStr(text);
-      const element = detectElement(text);
-      const weaponType = detectWeaponType(text, h);
-      const isTank = /盾|重|守|硬|城|壁|鉄|鋼|回復|tank|guard/.test(text);
-      const isSpeed = /速|疾|瞬|忍|暗殺|風|双剣|スピード|fast|speed/.test(text);
-      const isRange = /弓|銃|槍|魔法|杖|遠|レーザー|光線|bow|gun|mage/.test(text) || weaponType === 'orbit' || weaponType === 'lance';
-
-      const r1 = (h % 100) / 100;
-      const r2 = ((h >> 4) % 100) / 100;
-
-      let hp = Math.round(NORMAL_CAPS.hpMin + r1 * (NORMAL_CAPS.hpMax - NORMAL_CAPS.hpMin));
-      let atk = Math.round(NORMAL_CAPS.atkMin + (1 - r1) * (NORMAL_CAPS.atkMax - NORMAL_CAPS.atkMin));
-      let spd = +(NORMAL_CAPS.spdMin + r2 * (NORMAL_CAPS.spdMax - NORMAL_CAPS.spdMin)).toFixed(2);
-      const range = isRange ? 185 + (h % 45) : 92 + (h % 30);
-
-      if (isTank) {
-        hp += 180;
-        atk -= 10;
-        spd = +(spd - 0.35).toFixed(2);
-      }
-      if (isSpeed) {
-        spd = +(spd + 0.5).toFixed(2);
-        hp -= 100;
-      }
-
-      // 厳密なキャップ適用
-      hp = Math.max(NORMAL_CAPS.hpMin, Math.min(NORMAL_CAPS.hpMax, hp));
-      atk = Math.max(NORMAL_CAPS.atkMin, Math.min(NORMAL_CAPS.atkMax, atk));
-      spd = Math.max(NORMAL_CAPS.spdMin, Math.min(NORMAL_CAPS.spdMax, spd));
-
-      const weaponNames = {
-        fire: ['ブレイズブレード', '灼熱の大斧', '火炎の魔杖'],
-        ice: ['フロストエッジ', '氷結の長槍', '蒼氷の宝珠'],
-        thunder: ['サンダーハンマー', '紫電の双剣', '放電コイル'],
-        light: ['シャインランス', '聖光の大剣', 'プリズムオーブ'],
-        dark: ['シャドウサイス', '闇の魔導書', '冥府の大鎌'],
-        wind: ['ゲイルダガー', '烈風の双剣', '旋風の槍'],
-        earth: ['グラナイトハンマー', '岩砕の戦斧', '大地の拳']
-      };
-      const skillNames = {
-        fire: ['フレイムウェーブ', 'ヒートインパクト'],
-        ice: ['アイススパイク', 'コールドノヴァ'],
-        thunder: ['スパークチェイン', 'サンダーストライク'],
-        light: ['ホーリービーム', 'ルミナスバースト'],
-        dark: ['ダークパルス', 'シャドウバインド'],
-        wind: ['ウィンドカッター', 'テンペストダッシュ'],
-        earth: ['ロッククラッシュ', 'クエイクショック']
-      };
-
-      const wList = weaponNames[element];
-      const sList = skillNames[element];
-      const weapon = wList[h % wList.length];
-      const skillName = sList[(h >> 2) % sList.length];
-      const skillCooldown = +(Math.max(NORMAL_CAPS.ctMin, Math.min(NORMAL_CAPS.ctMax, NORMAL_CAPS.ctMin + ((h >> 6) % 31) / 10))).toFixed(1);
-      const skillDamage = Math.max(NORMAL_CAPS.skillDmgMin, Math.min(NORMAL_CAPS.skillDmgMax, Math.round(NORMAL_CAPS.skillDmgMin + ((h >> 8) % (NORMAL_CAPS.skillDmgMax - NORMAL_CAPS.skillDmgMin + 1)))));
-
-      return {
-        id: 'orb_' + Math.random().toString(36).slice(2, 9),
-        name: text.length > 12 ? text.slice(0, 12) : text,
-        element,
-        hp, maxHp: hp,
-        atk, spd, range,
-        weapon,
-        weaponType,
-        skillName,
-        skillType: 'standard',
-        skillCooldown,
-        skillDamage,
-        prompt: text,
-        isSpecial: false,
-        accent: ELEMENTS[element].glow
-      };
-    }
-
-    // =========================================================================
-    // 4. ROSTER & LOBBY MANAGEMENT
-    // =========================================================================
-    let roster = [];
-    const lobby = { code: null, mode: 'ffa', count: 1 };
-
-    const charPromptEl = document.getElementById('charPrompt');
-    const rosterList = document.getElementById('rosterList');
-    const rosterCount = document.getElementById('rosterCount');
-    const emptyRoster = document.getElementById('emptyRoster');
-    const battleLog = document.getElementById('battleLog');
-
-    function addLog(msg, color = '#e2e8f0') {
-      const div = document.createElement('div');
-      div.style.color = color;
-      div.textContent = msg;
-      battleLog.prepend(div);
-      while (battleLog.children.length > 60) {
-        battleLog.lastChild.remove();
-      }
-    }
-
-    function renderRoster() {
-      rosterCount.textContent = `${roster.length} / 3`;
-      rosterList.innerHTML = '';
-      emptyRoster.classList.toggle('hidden', roster.length > 0);
-
-      roster.forEach((orb, idx) => {
-        const el = ELEMENTS[orb.element];
-        const card = document.createElement('div');
-        card.className = 'flex items-center gap-3 p-3 rounded-xl bg-slate-950/85 border border-slate-800 hover:border-slate-600 transition';
-        card.innerHTML = `
-          <div class="w-11 h-11 rounded-full shrink-0 flex items-center justify-center font-black text-slate-950 text-sm shadow-lg"
-               style="background:${el.bg}; box-shadow: 0 0 12px ${el.color}55;">
-            ${idx + 1}
-          </div>
-          <div class="flex-1 min-w-0">
-            <div class="font-bold text-sm text-white truncate">
-              ${orb.name} <span class="text-xs font-normal text-slate-400">(${el.label})</span>
-            </div>
-            <div class="text-[11px] text-slate-400 mt-0.5 truncate">
-              HP ${orb.maxHp} / ATK ${orb.atk} / SPD ${orb.spd} / ${orb.weapon}
-            </div>
-            <div class="text-[11px] text-sky-300 mt-0.5 truncate">
-              スキル: ${orb.skillName} (CT ${orb.skillCooldown}s)
-            </div>
-          </div>
-          <div class="flex flex-col gap-1 shrink-0">
-            <button data-act="up" data-i="${idx}" ${idx === 0 ? 'disabled' : ''}
-              class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-[10px] font-bold">▲</button>
-            <button data-act="down" data-i="${idx}" ${idx === roster.length - 1 ? 'disabled' : ''}
-              class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-[10px] font-bold">▼</button>
-            <button data-act="del" data-i="${idx}"
-              class="px-2 py-0.5 rounded bg-rose-950/70 hover:bg-rose-900 text-rose-300 text-[10px] font-bold">✕</button>
-          </div>
-        `;
-        rosterList.appendChild(card);
-      });
-
-      rosterList.querySelectorAll('button').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const i = Number(btn.dataset.i);
-          const act = btn.dataset.act;
-          if (act === 'del') roster.splice(i, 1);
-          if (act === 'up' && i > 0) [roster[i - 1], roster[i]] = [roster[i], roster[i - 1]];
-          if (act === 'down' && i < roster.length - 1) [roster[i], roster[i + 1]] = [roster[i + 1], roster[i]];
-          renderRoster();
-        });
-      });
-    }
-
-    document.getElementById('genBtn').addEventListener('click', () => {
-      if (roster.length >= 3) {
-        showToast('編成は最大3体までです。入れ替える場合は削除してください。', 'error');
-        return;
-      }
-      const orb = generateOrbFromText(charPromptEl.value);
-      if (!orb) {
-        showToast('テキストを入力してください。', 'error');
-        return;
-      }
-      roster.push(orb);
-      charPromptEl.value = '';
-      renderRoster();
-      addLog(`「${orb.name}」を生成しました（${ELEMENTS[orb.element].label}属性 / 武器: ${orb.weapon}）。`, '#7dd3fc');
-      showToast(`「${orb.name}」を生成しました！`, 'success');
-    });
-
-    document.getElementById('presetBtn').addEventListener('click', () => {
-      const samples = [
-        '紅蓮の炎を纏う疾風の双剣士',
-        '絶対零度の盾で仲間を守る氷の守護者',
-        '稲妻を操るハンマーの戦乙女',
-        '光を放つ天球儀の魔導士',
-        '闇の大鎌で敵を刈り取る影の騎士'
-      ];
-      charPromptEl.value = samples[Math.floor(Math.random() * samples.length)];
-    });
-
-    document.getElementById('createLobbyBtn').addEventListener('click', () => {
+    document.getElementById('createLobbyBtn').addEventListener('click', async () => {
       const code = String(Math.floor(100000 + Math.random() * 900000));
       lobby.code = code;
       lobby.mode = document.getElementById('battleMode').value;
       lobby.count = Number(document.getElementById('playerCount').value);
-      document.getElementById('lobbyInfo').innerHTML = `ロビーID: <strong class="text-sky-300 tracking-widest">${code}</strong>（${lobby.count}人 / ${lobby.mode === 'team' ? 'チーム戦' : '個人戦'}）`;
-      document.getElementById('connStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-400"></span><span>ロビー ${code}</span>`;
-      addLog(`ロビー [${code}] を作成しました。`, '#34d399');
-      showToast(`ロビー [${code}] を作成しました！`, 'success');
+
+      if (firebaseReady && currentUser) {
+        const myName = document.getElementById('playerName').value.trim() || 'プレイヤー1';
+        const myTeam = document.getElementById('playerTeam').value;
+        const payload = {
+          code,
+          hostId: myUserId,
+          mode: lobby.mode,
+          maxPlayers: lobby.count,
+          phase: 'waiting',
+          battleSeed: 0,
+          updatedAt: Date.now(),
+          players: {
+            [myUserId]: {
+              name: myName,
+              team: myTeam,
+              roster: roster.map(r => ({ ...r })),
+              ready: false,
+              joinedAt: Date.now()
+            }
+          }
+        };
+        try {
+          await setDoc(getLobbyRef(code), payload);
+          subscribeToLobby(code);
+          addLog(`ロビー [${code}] を作成しました。友達に6桁の番号を伝えてください。`, '#34d399');
+          showToast(`ロビー [${code}] を作成しました！`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('ロビー作成に失敗しました。', 'error');
+        }
+      } else {
+        document.getElementById('lobbyInfo').innerHTML = `ロビーID: <strong class="text-sky-300 tracking-widest">${code}</strong>（オフライン / AI対戦）`;
+        document.getElementById('connStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>オフライン ${code}</span>`;
+        addLog(`オフラインロビー [${code}] を作成しました。`, '#fbbf24');
+        showToast('Firebase未設定のためオフラインモードで動作します。', 'info');
+      }
     });
 
-    document.getElementById('joinLobbyBtn').addEventListener('click', () => {
+    document.getElementById('joinLobbyBtn').addEventListener('click', async () => {
       const code = document.getElementById('lobbyCodeInput').value.trim();
       if (!/^\d{6}$/.test(code)) {
         showToast('6桁の数字を入力してください。', 'error');
         return;
       }
-      lobby.code = code;
-      document.getElementById('lobbyInfo').innerHTML = `ロビーID: <strong class="text-sky-300 tracking-widest">${code}</strong> に参加中`;
-      document.getElementById('connStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-400"></span><span>ロビー ${code}</span>`;
-      addLog(`ロビー [${code}] に参加しました。`, '#34d399');
-      showToast(`ロビー [${code}] に参加しました！`, 'success');
+      if (!firebaseReady || !currentUser) {
+        showToast('オンライン同期が未設定のため参加できません。', 'error');
+        return;
+      }
+      try {
+        const ref = getLobbyRef(code);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) {
+          showToast(`ロビー [${code}] が見つかりませんでした。`, 'error');
+          return;
+        }
+        const data = snap.data();
+        const count = Object.keys(data.players || {}).length;
+        if (count >= (data.maxPlayers || 4) && !(data.players && data.players[myUserId])) {
+          showToast('このロビーは満員です。', 'error');
+          return;
+        }
+        const myName = document.getElementById('playerName').value.trim() || 'ゲスト';
+        const myTeam = document.getElementById('playerTeam').value;
+        await updateDoc(ref, {
+          [`players.${myUserId}`]: {
+            name: myName,
+            team: myTeam,
+            roster: roster.map(r => ({ ...r })),
+            ready: false,
+            joinedAt: Date.now()
+          },
+          updatedAt: Date.now()
+        });
+        lobby.code = code;
+        subscribeToLobby(code);
+        addLog(`ロビー [${code}] に参加しました！`, '#34d399');
+        showToast(`ロビー [${code}] に参加しました！`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('ロビー参加に失敗しました。', 'error');
+      }
     });
+
+    document.getElementById('leaveLobbyBtn').addEventListener('click', async () => {
+      if (lobby.code && firebaseReady && currentUser) {
+        try {
+          await updateDoc(getLobbyRef(lobby.code), {
+            [`players.${myUserId}`]: deleteField(),
+            updatedAt: Date.now()
+          });
+        } catch (e) {}
+      }
+      if (lobbyUnsub) { lobbyUnsub(); lobbyUnsub = null; }
+      lobby.code = null;
+      currentLobbyData = null;
+      lastStartedSeed = null;
+      updateLobbyUI(null);
+      addLog('ロビーから退出しました。', '#94a3b8');
+      showToast('ロビーから退出しました。', 'info');
+    });
+
+    document.getElementById('hostStartPrepBtn').addEventListener('click', async () => {
+      if (!lobby.code || !currentLobbyData || !firebaseReady || !currentUser) return;
+      if (currentLobbyData.hostId !== myUserId) return;
+      const updates = { phase: 'preparing', updatedAt: Date.now() };
+      Object.keys(currentLobbyData.players || {}).forEach(uid => {
+        updates[`players.${uid}.ready`] = false;
+      });
+      await updateDoc(getLobbyRef(lobby.code), updates);
+      addLog('準備段階に入りました！全員がOKを押すとバトルが開始されます。', '#fde047');
+    });
+
+    document.getElementById('readyOkBtn').addEventListener('click', async () => {
+      if (!lobby.code || !currentLobbyData || !firebaseReady || !currentUser) return;
+      if (roster.length === 0) {
+        roster.push(generateOrbFromText('炎のブレイドナイト'));
+        renderRoster();
+      }
+      const myName = document.getElementById('playerName').value.trim() || 'プレイヤー';
+      const myTeam = document.getElementById('playerTeam').value;
+      await updateDoc(getLobbyRef(lobby.code), {
+        [`players.${myUserId}.name`]: myName,
+        [`players.${myUserId}.team`]: myTeam,
+        [`players.${myUserId}.roster`]: roster.map(r => ({ ...r })),
+        [`players.${myUserId}.ready`]: true,
+        updatedAt: Date.now()
+      });
+      showToast('準備OKを送信しました！', 'success');
+    });
+
+    function subscribeToLobby(code) {
+      if (lobbyUnsub) lobbyUnsub();
+      lobbyUnsub = onSnapshot(getLobbyRef(code), (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        currentLobbyData = data;
+        updateLobbyUI(data);
+
+        // 全員が準備OKになったらホストがバトル開始トリガーを送信
+        const players = Object.entries(data.players || {});
+        if (data.phase === 'preparing' && players.length > 0 && players.every(([, p]) => p.ready)) {
+          if (data.hostId === myUserId) {
+            const newSeed = Math.floor(100000 + Math.random() * 899999999);
+            updateDoc(getLobbyRef(code), {
+              phase: 'battle',
+              battleSeed: newSeed,
+              updatedAt: Date.now()
+            }).catch(() => {});
+          }
+        }
+
+        // 全デバイスが同じ battleSeed で同時スタート
+        if (data.phase === 'battle' && data.battleSeed && data.battleSeed !== lastStartedSeed) {
+          lastStartedSeed = data.battleSeed;
+          startMultiplayerBattle(data);
+        }
+      }, (err) => {
+        console.error('Lobby snapshot error:', err);
+      });
+    }
+
+    function updateLobbyUI(data) {
+      const wrap = document.getElementById('lobbyParticipantsWrap');
+      const list = document.getElementById('lobbyParticipantsList');
+      const leaveBtn = document.getElementById('leaveLobbyBtn');
+      const hostBtn = document.getElementById('hostStartPrepBtn');
+      const okBtn = document.getElementById('readyOkBtn');
+      const badge = document.getElementById('lobbyPhaseBadge');
+      const banner = document.getElementById('phaseBanner');
+      const countBadge = document.getElementById('participantCountBadge');
+
+      if (!data) {
+        wrap.classList.add('hidden');
+        leaveBtn.classList.add('hidden');
+        hostBtn.classList.add('hidden');
+        okBtn.classList.add('hidden');
+        banner.classList.add('hidden');
+        badge.textContent = '未接続';
+        document.getElementById('lobbyInfo').textContent = 'ロビーID: 未作成';
+        return;
+      }
+
+      wrap.classList.remove('hidden');
+      leaveBtn.classList.remove('hidden');
+      const isHost = data.hostId === myUserId;
+      const entries = Object.entries(data.players || {});
+      countBadge.textContent = `${entries.length} / ${data.maxPlayers || 4}`;
+      document.getElementById('lobbyInfo').innerHTML =
+        `ロビーID: <strong class="text-sky-300 tracking-widest">${data.code}</strong>（${data.mode === 'team' ? 'チーム戦' : '個人戦'}）`;
+
+      const phaseMap = {
+        waiting:   { label: 'ロビー待機中', cls: 'bg-sky-950/70 border-sky-500/50 text-sky-200', text: `ロビー待機中（番号: ${data.code}）— 参加者が集まったらホストが「対戦」を押します` },
+        preparing: { label: '準備段階',     cls: 'bg-amber-950/80 border-amber-400/60 text-amber-200', text: '準備段階！全員が「OK（準備完了）」を押すとバトルが自動開始されます' },
+        battle:    { label: 'バトル中',     cls: 'bg-emerald-950/80 border-emerald-400/60 text-emerald-200', text: 'バトル中！全デバイスでリアルタイム対戦を再生中' }
+      };
+      const pInfo = phaseMap[data.phase] || phaseMap.waiting;
+      badge.textContent = pInfo.label;
+      banner.className = `rounded-xl border px-3.5 py-2.5 text-center text-xs sm:text-sm font-black tracking-wide ${pInfo.cls}`;
+      banner.textContent = pInfo.text;
+      banner.classList.remove('hidden');
+
+      list.innerHTML = entries
+        .sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0))
+        .map(([uid, p]) => {
+          const isMe = uid === myUserId;
+          const isH = uid === data.hostId;
+          const teamCls = p.team === 'B' ? 'bg-rose-500/20 text-rose-300' : 'bg-sky-500/20 text-sky-300';
+          const statusCls = p.ready ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400';
+          const orbLen = Array.isArray(p.roster) ? p.roster.length : 0;
+          return `
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/90 border ${isMe ? 'border-sky-500/50' : 'border-slate-800'} text-xs">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${isH ? '<span class="text-amber-300">👑</span>' : ''}
+                <span class="font-bold text-slate-100 truncate">${p.name}${isMe ? ' (あなた)' : ''}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${teamCls}">${p.team}</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-[10px] text-slate-400">${orbLen}体</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${statusCls}">${p.ready ? '準備OK' : '待機中'}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      hostBtn.classList.toggle('hidden', !(isHost && data.phase === 'waiting'));
+      const myData = data.players ? data.players[myUserId] : null;
+      okBtn.classList.toggle('hidden', !(data.phase === 'preparing' && myData && !myData.ready));
+    }
+
+    function startMultiplayerBattle(lobbyData) {
+      resetBattleState(true);
+      setBattleSeed(lobbyData.battleSeed);
+      const mode = lobbyData.mode || 'ffa';
+      const entries = Object.entries(lobbyData.players || {}).sort((a, b) => a[0].localeCompare(b[0]));
+
+      fighters = entries.map(([uid, p], idx) => ({
+        name: p.name,
+        team: mode === 'team' ? (p.team || 'A') : `P${idx + 1}`,
+        isPlayer: uid === myUserId,
+        queue: (Array.isArray(p.roster) && p.roster.length > 0)
+          ? p.roster.map(r => ({ ...r }))
+          : [generateOrbFromText('炎のブレイドナイト')],
+        index: 0
+      }));
+
+      const targetCount = Math.max(2, lobbyData.maxPlayers || fighters.length);
+      for (let i = fighters.length; i < targetCount; i++) {
+        const t = mode === 'team' ? (i % 2 === 1 ? 'B' : 'A') : `P${i + 1}`;
+        fighters.push(createAiTeam(`AI-${i}`, t));
+      }
+
+      launchFighters();
+    }
+
+    function launchFighters() {
+      const spawns = [
+        [PAD + 90, PAD + 90],
+        [ARENA_SIZE - PAD - 90, ARENA_SIZE - PAD - 90],
+        [ARENA_SIZE - PAD - 90, PAD + 90],
+        [PAD + 90, ARENA_SIZE - PAD - 90]
+      ];
+      battleActive = true;
+      battleLog.innerHTML = '';
+      addLog(`バトル開始！（${fighters.length}名）`, '#fde047');
+
+      let specialEntranceEntity = null;
+      fighters.forEach((f, idx) => {
+        const [sx, sy] = spawns[idx % spawns.length];
+        const ent = spawnEntity(f, sx, sy);
+        if (ent) {
+          entities.push(ent);
+          spawnParticles(sx, sy, ELEMENTS[ent.element].glow, 18, 40, 160, 4);
+          if (ent.isSpecial && !specialEntranceEntity) specialEntranceEntity = ent;
+        }
+      });
+
+      if (specialEntranceEntity) triggerSpecialEntrance(specialEntranceEntity);
+      updateHud();
+    }
 
     // =========================================================================
     // 5. BATTLE ENGINE (RANDOM MOVEMENT, BIG WEAPONS, FLASHY VFX, TELOPS)
@@ -673,16 +733,16 @@
 
     function spawnParticles(x, y, color, count = 16, speedMin = 60, speedMax = 260, size = 4) {
       for (let i = 0; i < count; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = speedMin + Math.random() * (speedMax - speedMin);
+        const ang = battleRng() * Math.PI * 2;
+        const spd = speedMin + battleRng() * (speedMax - speedMin);
         particles.push({
           x, y,
           vx: Math.cos(ang) * spd,
           vy: Math.sin(ang) * spd,
-          life: 0.35 + Math.random() * 0.45,
+          life: 0.35 + battleRng() * 0.45,
           maxLife: 0.8,
           color,
-          size: size * (0.6 + Math.random() * 0.8)
+          size: size * (0.6 + battleRng() * 0.8)
         });
       }
     }
@@ -715,7 +775,7 @@
     function spawnEntity(fighter, x, y) {
       const base = fighter.queue[fighter.index];
       if (!base) return null;
-      const moveAngle = Math.random() * Math.PI * 2;
+      const moveAngle = battleRng() * Math.PI * 2;
       const initSpeed = base.spd * 58;
       return {
         fighter,
@@ -724,7 +784,7 @@
         x, y,
         vx: Math.cos(moveAngle) * initSpeed,
         vy: Math.sin(moveAngle) * initSpeed,
-        dashTimer: 0.4 + Math.random() * 1.0,
+        dashTimer: 0.4 + battleRng() * 1.0,
         radius: base.isSpecial ? 25 : 21,
         atkCd: 0.35,
         skillCd: base.skillCooldown * 0.6,
@@ -759,11 +819,30 @@
 
     function setupBattle() {
       resetBattleState(true);
+      setBattleSeed(Date.now());
       if (roster.length === 0) {
         roster.push(generateOrbFromText('炎のブレイドナイト'));
         renderRoster();
         showToast('テスト用に「炎のブレイドナイト」を自動編成しました。', 'info');
       }
+
+      const mode = document.getElementById('battleMode').value;
+      const pCount = Number(document.getElementById('playerCount').value);
+      const myTeam = document.getElementById('playerTeam').value;
+      const myName = document.getElementById('playerName').value.trim() || 'プレイヤー1';
+
+      fighters = [
+        { name: myName, team: mode === 'team' ? myTeam : 'P1', isPlayer: true, queue: roster.map(r => ({ ...r })), index: 0 }
+      ];
+
+      const total = Math.max(2, pCount);
+      for (let i = 1; i < total; i++) {
+        const t = mode === 'team' ? (i % 2 === 1 ? (myTeam === 'A' ? 'B' : 'A') : myTeam) : `P${i + 1}`;
+        fighters.push(createAiTeam(`AI-${i}`, t));
+      }
+
+      launchFighters();
+    }
 
       const mode = document.getElementById('battleMode').value;
       const pCount = Number(document.getElementById('playerCount').value);
@@ -960,18 +1039,18 @@
         ent.dashTimer -= dt;
         const maxSpd = ent.spd * 76;
         if (ent.dashTimer <= 0) {
-          ent.dashTimer = 0.45 + Math.random() * 0.95;
-          const randAng = Math.random() * Math.PI * 2;
+          ent.dashTimer = 0.45 + battleRng() * 0.95;
+          const randAng = battleRng() * Math.PI * 2;
           const toTargetAng = Math.atan2(dy, dx);
-          const chosen = Math.random() < 0.65 ? randAng : toTargetAng + (Math.random() - 0.5) * 1.1;
-          const burst = maxSpd * (0.95 + Math.random() * 0.55);
+          const chosen = battleRng() < 0.65 ? randAng : toTargetAng + (battleRng() - 0.5) * 1.1;
+          const burst = maxSpd * (0.95 + battleRng() * 0.55);
           ent.vx = Math.cos(chosen) * burst;
           ent.vy = Math.sin(chosen) * burst;
           spawnParticles(ent.x, ent.y, ELEMENTS[ent.element].glow, 4, 20, 70, 2.5);
         }
 
-        ent.vx += (Math.random() - 0.5) * 260 * dt;
-        ent.vy += (Math.random() - 0.5) * 260 * dt;
+        ent.vx += (battleRng() - 0.5) * 260 * dt;
+        ent.vy += (battleRng() - 0.5) * 260 * dt;
         const curSpd = Math.hypot(ent.vx, ent.vy) || 1;
         if (curSpd > maxSpd * 1.45) {
           ent.vx = (ent.vx / curSpd) * maxSpd * 1.45;
@@ -1101,6 +1180,13 @@
         }
         autoResetTimer = setTimeout(() => {
           resetBattleState(true);
+          if (lobby.code && currentLobbyData && currentLobbyData.hostId === myUserId && firebaseReady && currentUser) {
+            const updates = { phase: 'waiting', battleSeed: 0, updatedAt: Date.now() };
+            Object.keys(currentLobbyData.players || {}).forEach(uid => {
+              updates[`players.${uid}.ready`] = false;
+            });
+            updateDoc(getLobbyRef(lobby.code), updates).catch(() => {});
+          }
           addLog('次のバトルの準備が整いました。', '#94a3b8');
         }, 3200);
       }
